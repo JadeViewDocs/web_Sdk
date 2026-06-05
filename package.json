@@ -1,6 +1,6 @@
 {
   "name": "jadeview-ipc-types",
-  "version": "1.2.0",
+  "version": "2.0.0",
   "description": "TypeScript type definitions for JadeView IPC system",
   "main": "index.d.ts",
   "types": "index.d.ts",
@@ -23,6 +23,6 @@
   "author": "",
   "license": "MIT",
   "devDependencies": {
-    "typescript": "^5.0.0"
+    "typescript": "^5.9.3"
   }
 }
