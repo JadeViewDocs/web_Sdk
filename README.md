@@ -1,6 +1,6 @@
 # JadeView IPC Types
 
-TypeScript type definitions for JadeView IPC system, providing type safety and IntelliSense for front-end developers working with JadeView WebView.
+TypeScript type definitions for JadeView v2 Frontend API, providing type safety and IntelliSense for front-end developers working with JadeView WebView.
 
 ## Installation
 
@@ -10,325 +10,213 @@ npm install --save-dev jadeview-ipc-types
 
 ## Usage
 
-### Basic Usage
+The type definitions will be automatically recognized by TypeScript when you install the package. You can then use the `jade` or `window.jade` object with full type safety and IntelliSense.
 
-The type definitions will be automatically recognized by TypeScript when you install the package. You can then use the `window.jade` object with full type safety and IntelliSense.
+### jade.invoke(command, payload?, options?)
 
-#### 1. Call Backend API
+Call backend API and get return result.
 
 ```typescript
-// Call backend API and get result
-async function sendMessage() {
-  try {
-    const messageData = {
-      timestamp: Date.now(),
-      data: '测试消息',
-    };
-    const result = await window.jade?.invoke('message', messageData);
-    console.log('Backend return result:', result);
-  } catch (error) {
-    console.error('Call failed:', error);
-  }
-}
+// Basic invoke
+const result = await jade.invoke('message', { data: 'test' });
 
-// Set window backdrop
-async function setBackdrop(backdropType: string) {
-  try {
-    await window.jade?.invoke('setBackdrop', backdropType);
-    console.log('Backdrop set successfully:', backdropType);
-  } catch (error) {
-    console.error('Set backdrop failed:', error);
-  }
-}
+// With timeout
+const result = await jade.invoke('slowCommand', { key: 'value' }, { timeout: 5000 });
+
+// With generic type
+const version: string = await jade.invoke<string>('get_version');
 ```
 
-#### 2. Subscribe to Events
+### jade.invokeBatch(commands)
+
+Batch invoke multiple commands, wait for all to complete. Results are returned in the same order as the input commands. If any command fails, the entire batch fails.
 
 ```typescript
-// Subscribe to theme change events
-const unsubscribeTheme = window.jade?.on('setTheme', (payload) => {
-  console.log('Theme change event:', payload);
-  // Handle theme change logic
-});
+const [path, version] = await jade.invokeBatch([
+  { command: 'get_init_path' },
+  { command: 'get_version' },
+]);
 
-// Subscribe to window state change events
-const unsubscribeWindowState = window.jade?.on('window-state-changed', (payload) => {
+// With payload and options
+const results = await jade.invokeBatch([
+  { command: 'get_init_path' },
+  { command: 'open_module', payload: { name: 'settings' } },
+  { command: 'slow_cmd', options: { timeout: 10000 } },
+]);
+```
+
+### jade.on(eventName, callback)
+
+Subscribe to backend events. Returns an unsubscribe function.
+
+```typescript
+// Subscribe to event
+const unsubscribe = jade.on('window-state-changed', (payload) => {
   console.log('Window state changed:', payload);
-  // Handle window state change logic
 });
 
 // Unsubscribe when done
-// unsubscribeTheme();
-// unsubscribeWindowState();
+unsubscribe();
 ```
 
-#### 3. Use Dialog API
+### jade.dialog
+
+Dialog API for showing native dialogs.
+
+#### showOpenDialog
 
 ```typescript
-// Open file dialog
-async function openFile() {
-  try {
-    const result = await window.jade?.dialog.showOpenDialog({
-      title: '选择文件',
-      properties: ['openFile', 'multiSelections'],
-      filters: [
-        { name: 'Text Files', extensions: ['txt', 'md'] },
-        { name: 'All Files', extensions: ['*'] }
-      ]
-    });
+const result = await jade.dialog.showOpenDialog({
+  title: '选择文件',
+  properties: ['openFile', 'multiSelections'],
+  filters: [
+    { name: 'Images', extensions: ['jpg', 'png'] },
+    { name: 'All Files', extensions: ['*'] }
+  ]
+});
 
-    if (!result?.canceled) {
-      console.log('Selected files:', result.filePaths);
-    }
-  } catch (error) {
-    console.error('Open file dialog failed:', error);
-  }
+if (!result.canceled) {
+  console.log('Selected files:', result.filePaths);
 }
+```
 
-// Save file dialog
-async function saveFile() {
-  try {
-    const result = await window.jade?.dialog.showSaveDialog({
-      title: '保存文件',
-      defaultPath: 'document.txt',
-      filters: [
-        { name: 'Text File', extensions: ['txt'] },
-        { name: 'All Files', extensions: ['*'] }
-      ]
-    });
+#### showSaveDialog
 
-    if (!result?.canceled) {
-      console.log('Save path:', result.filePath);
-    }
-  } catch (error) {
-    console.error('Save file dialog failed:', error);
-  }
+```typescript
+const result = await jade.dialog.showSaveDialog({
+  title: '保存文件',
+  defaultPath: 'document.txt',
+  filters: [
+    { name: 'Text', extensions: ['txt'] }
+  ]
+});
+
+if (!result.canceled) {
+  console.log('Save path:', result.filePath);
 }
+```
 
-// Show message box
-async function showConfirm() {
-  try {
-    const result = await window.jade?.dialog.showMessageBox({
-      title: '确认操作',
-      message: '确定要删除此文件吗？',
-      detail: '此操作不可撤销',
-      buttons: ['删除', '取消'],
-      defaultId: 1,
-      cancelId: 1,
-      type: 'warning'
-    });
+#### showMessageBox
 
-    if (result?.response === 0) {
-      console.log('User confirmed deletion');
-    } else {
-      console.log('User canceled deletion');
-    }
-  } catch (error) {
-    console.error('Show message box failed:', error);
-  }
+```typescript
+const result = await jade.dialog.showMessageBox({
+  title: '确认操作',
+  message: '确定要删除吗？',
+  buttons: ['确定', '取消'],
+  defaultId: 1,
+  cancelId: 1,
+  type: 'warning'
+});
+
+if (result.response === 0) {
+  console.log('User confirmed');
 }
+```
 
-// Show error box
-async function showError() {
-  try {
-    await window.jade?.dialog.showErrorBox('错误', '操作失败，请重试');
-    console.log('Error box closed');
-  } catch (error) {
-    console.error('Show error box failed:', error);
-  }
-}
+#### showErrorBox
+
+```typescript
+await jade.dialog.showErrorBox('错误', '操作失败');
 ```
 
 ### Importing Types
 
-You can also import specific types if needed:
-
 ```typescript
 import type {
-  JadeView,
+  JadeAPI,
+  InvokeOptions,
+  InvokeBatchItem,
   DialogAPI,
   OpenDialogOptions,
   SaveDialogOptions,
   MessageBoxOptions,
+  OpenDialogResult,
+  SaveDialogResult,
+  MessageBoxResult,
   FileFilter,
   DialogProperty,
-  MessageBoxType
+  MessageBoxType,
 } from 'jadeview-ipc-types';
-
-// Use the imported types
-const handleInvoke = async () => {
-  const jadeInstance = window.jade as JadeView;
-  if (jadeInstance) {
-    const result = await jadeInstance.invoke('testCommand', { key: 'value' });
-    console.log('Invoke result:', result);
-  }
-};
-
-// Define dialog options with type safety
-const openDialogOptions: OpenDialogOptions = {
-  title: '选择图片',
-  properties: ['openFile', 'multiSelections'],
-  filters: [
-    { name: 'Images', extensions: ['jpg', 'png', 'gif'] },
-    { name: 'All Files', extensions: ['*'] }
-  ]
-};
 ```
 
-## API Documentation
+## API Reference
 
-### `window.jade.invoke(command, payload)`
+### InvokeOptions
 
-Call backend API and get return result.
+| Property | Type | Required | Description |
+|----------|------|----------|-------------|
+| timeout | `number` | No | Timeout in milliseconds |
 
-- **Parameters**:
-  - `command`: `string` - Backend command name to call
-  - `payload`: `any` - Data to pass to backend (optional)
+### InvokeBatchItem
 
-- **Returns**:
-  - `Promise<T>` - Promise with backend return result
+| Property | Type | Required | Description |
+|----------|------|----------|-------------|
+| command | `string` | Yes | Command name |
+| payload | `unknown` | No | Data to pass to backend |
+| options | `InvokeOptions` | No | Invoke options |
 
-### `window.jade.on(eventName, callback)`
+### OpenDialogOptions
 
-Subscribe to backend events.
+| Property | Type | Required | Description |
+|----------|------|----------|-------------|
+| title | `string` | No | Dialog title |
+| defaultPath | `string` | No | Default path |
+| buttonLabel | `string` | No | Custom button label |
+| filters | `FileFilter[]` | No | File filters |
+| properties | `DialogProperty[]` | No | Dialog properties |
+| blocking | `boolean` | No | Block process, default `true` |
 
-- **Parameters**:
-  - `eventName`: `string` - Event name to listen for
-  - `callback`: `(payload: any) => void` - Callback function to call when event is triggered
+### SaveDialogOptions
 
-- **Returns**:
-  - `() => void` - Unsubscribe function
+| Property | Type | Required | Description |
+|----------|------|----------|-------------|
+| title | `string` | No | Dialog title |
+| defaultPath | `string` | No | Default save path |
+| buttonLabel | `string` | No | Custom button label |
+| filters | `FileFilter[]` | No | File filters |
+| blocking | `boolean` | No | Block process, default `true` |
 
-### `window.jade.dialog`
+### MessageBoxOptions
 
-Dialog API for showing native dialogs.
+| Property | Type | Required | Description |
+|----------|------|----------|-------------|
+| title | `string` | No | Message box title |
+| message | `string` | No | Message content |
+| detail | `string` | No | Detail text |
+| buttons | `string[]` | No | Button labels |
+| defaultId | `number` | No | Default button index |
+| cancelId | `number` | No | Cancel button index |
+| type | `MessageBoxType` | No | Icon type |
+| blocking | `boolean` | No | Block process, default `true` |
 
-#### `window.jade.dialog.showOpenDialog(options)`
+### DialogProperty
 
-Show open file dialog for selecting files.
+| Value | Description |
+|-------|-------------|
+| `openFile` | Allow selecting files |
+| `openDirectory` | Allow selecting directories |
+| `multiSelections` | Allow multiple selections |
+| `showHiddenFiles` | Show hidden files |
+| `promptToCreate` | Prompt to create files |
 
-- **Parameters**:
-  - `options`: `OpenDialogOptions` - Dialog options
+Also accepts custom strings for future extensions.
 
-- **Returns**:
-  - `Promise<OpenDialogResult>` - Dialog result
+### MessageBoxType
 
-#### `window.jade.dialog.showSaveDialog(options)`
-
-Show save file dialog for selecting save location.
-
-- **Parameters**:
-  - `options`: `SaveDialogOptions` - Dialog options
-
-- **Returns**:
-  - `Promise<SaveDialogResult>` - Dialog result
-
-#### `window.jade.dialog.showMessageBox(options)`
-
-Show message box for displaying information or getting user input.
-
-- **Parameters**:
-  - `options`: `MessageBoxOptions` - Message box options
-
-- **Returns**:
-  - `Promise<MessageBoxResult>` - Message box result
-
-#### `window.jade.dialog.showErrorBox(title, content)`
-
-Show error box for displaying error messages.
-
-- **Parameters**:
-  - `title`: `string` - Error box title
-  - `content`: `string` - Error message content
-
-- **Returns**:
-  - `Promise<void>` - Promise
-
-## Type Definitions
-
-### `JadeView`
-
-The main JadeView interface representing the `window.jade` object:
-
-```typescript
-interface JadeView {
-  invoke: <T = any>(command: string, payload?: any) => Promise<T>;
-  on: (eventName: string, callback: (payload: any) => void) => () => void;
-  dialog: DialogAPI;
-  off?: <T = any>(event: string, listener: (payload: T) => void) => void;
-}
-```
-
-### Dialog Types
-
-```typescript
-// Dialog options
-interface DialogOptions {
-  title?: string;
-  defaultPath?: string;
-  buttonLabel?: string;
-  filters?: FileFilter[];
-  properties?: DialogProperty[];
-  blocking?: boolean;
-}
-
-// File filter
-interface FileFilter {
-  name: string;
-  extensions: string[];
-}
-
-// Dialog property
- type DialogProperty =
-  | 'openFile'
-  | 'openDirectory'
-  | 'multiSelections'
-  | 'showHiddenFiles'
-  | 'createDirectory'
-  | 'promptToCreate'
-  | 'noResolveAliases'
-  | 'treatPackageAsDirectory';
-
-// Message box type
-type MessageBoxType = 'none' | 'info' | 'error' | 'warning' | 'question';
-```
-
-### Event Types
-
-```typescript
-// Event names
-type EventName =
-  | 'window-state-changed'
-  | 'notification-action'
-  | 'toast-dismissed'
-  | 'toast-failed'
-  | 'dialog-open-file-completed'
-  | 'dialog-save-file-completed'
-  | 'dialog-message-box-completed'
-  | 'dialog-error-box-completed'
-  | string;
-
-// Window state changed event
-interface WindowStateChangedEvent {
-  isMaximized: boolean;
-}
-
-// Dialog completed event
-interface DialogCompletedEvent {
-  canceled: boolean;
-  filePaths?: string[];
-  filePath?: string;
-  response?: number;
-}
-```
+| Value | Description |
+|-------|-------------|
+| `none` | No icon |
+| `info` | Info icon |
+| `error` | Error icon |
+| `warning` | Warning icon |
+| `question` | Question icon |
 
 ## Notes
 
 - This package only provides type definitions, not the actual implementation
-- The implementation is provided by the internal WebView environment
-- Ensure that the JadeView IPC system is initialized before using these methods
-- The `window.jade` object may be undefined in some environments, so always use optional chaining (`?.`) when accessing it
-- Dialog API methods return Promises, so use async/await or .then() for proper handling
+- The implementation is provided by the JadeView WebView runtime
+- `jade` / `window.jade` is always available in JadeView WebView environment
+- `invokeBatch` internally calls invoke sequentially; if any command fails, the entire batch fails
 
 ## License
 

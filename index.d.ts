@@ -11,6 +11,18 @@ export interface InvokeOptions {
   timeout?: number;
 }
 
+/**
+ * invokeBatch 命令项
+ */
+export interface InvokeBatchItem {
+  /** 命令名称 */
+  command: string;
+  /** 传递给宿主的数据 */
+  payload?: unknown;
+  /** 调用选项 */
+  options?: InvokeOptions;
+}
+
 // ======================== Dialog API ========================
 
 export interface FileFilter {
@@ -102,6 +114,29 @@ export interface JadeAPI {
     payload?: unknown,
     options?: InvokeOptions
   ): Promise<T>;
+
+  /**
+   * 批量调用宿主方法，统一等待全部完成
+   *
+   * 内部逐个调用 invoke，并非单次网络请求。任一命令失败则整个 batch 失败。
+   *
+   * @param commands 命令对象数组，每个元素同 invoke 的参数结构
+   * @returns 结果数组，顺序与传入的 commands 一一对应
+   *
+   * @example
+   * const [path, version] = await jade.invokeBatch([
+   *   { command: 'get_init_path' },
+   *   { command: 'get_version' },
+   * ]);
+   *
+   * // 带参数
+   * const results = await jade.invokeBatch([
+   *   { command: 'get_init_path' },
+   *   { command: 'open_module', payload: { name: 'settings' } },
+   *   { command: 'slow_cmd', options: { timeout: 10000 } },
+   * ]);
+   */
+  invokeBatch(commands: InvokeBatchItem[]): Promise<unknown[]>;
 
   /**
    * 自定义消息通道（开发者自定义，不属于框架事件系统）
