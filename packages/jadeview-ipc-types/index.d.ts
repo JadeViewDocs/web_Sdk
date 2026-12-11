@@ -158,5 +158,3 @@ declare global {
     jade: JadeAPI;
   }
 }
-
-export type { JadeAPI };

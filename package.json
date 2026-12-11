@@ -1,28 +1,11 @@
 {
-  "name": "jadeview-ipc-types",
-  "version": "2.1.0",
-  "description": "TypeScript type definitions for JadeView IPC system",
-  "main": "index.d.ts",
-  "types": "index.d.ts",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
-  },
-  "keywords": [
-    "jadeview",
-    "ipc",
-    "typescript",
-    "types",
-    "dialog",
-    "electron"
+  "name": "jadeview-web-sdk-workspace",
+  "private": true,
+  "workspaces": [
+    "packages/jadeview",
+    "packages/jadeview-ipc-types"
   ],
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/JadeViewDocs/web_Sdk.git"
-  },
-  "homepage": "https://jade.run/web-sdk",
-  "author": "",
-  "license": "MIT",
-  "devDependencies": {
-    "typescript": "^5.9.3"
+  "scripts": {
+    "test": "npm test --workspace jadeview"
   }
 }

@@ -1,0 +1,26 @@
+{
+  "name": "jadeview",
+  "version": "1.0.0",
+  "description": "Frontend SDK for JadeView",
+  "type": "module",
+  "main": "./index.js",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./index.js",
+      "default": "./index.js"
+    }
+  },
+  "sideEffects": false,
+  "files": ["index.js", "index.d.ts"],
+  "scripts": {
+    "test": "node --test"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/JadeViewDocs/web_Sdk.git",
+    "directory": "packages/jadeview"
+  }
+}
