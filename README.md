@@ -5,10 +5,11 @@ The JavaScript and TypeScript SDK for JadeView 3.3 and later. It works with Vue,
 - [Current runtime SDK: `jadeview`](packages/jadeview/README.md)
 - [Legacy declarations: `jadeview-ipc-types`](packages/jadeview-ipc-types/README.md) for the old `window.jade` API.
 - [Web SDK documentation](https://jade.run/sdks/web-sdk/quickstart)
+- [Latest GitHub release](https://github.com/JadeViewDocs/web_Sdk/releases/latest) · [npm package](https://www.npmjs.com/package/jadeview)
 
-## Use a development build
+## Install
 
-Before the npm release, build a local package from this repository:
+Run `npm install jadeview`. For a local development build, pack the SDK from this repository:
 
 ```sh
 npm pack --workspace jadeview
@@ -43,4 +44,4 @@ GitHub Releases do not require an npm account. npm publishing is disabled by def
 
 ## License
 
-MIT
+[MIT](LICENSE)
