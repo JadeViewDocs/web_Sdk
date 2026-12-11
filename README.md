@@ -37,9 +37,9 @@ npm test
 
 ## Releases
 
-Update the version in [the SDK package](packages/jadeview/package.json), then push a matching stable tag such as `v1.2.0`. The [Release Web SDK workflow](.github/workflows/release.yml) tests the SDK, packs and verifies the tarball, publishes it to npm, and creates a GitHub Release with generated notes. A push to `main` tests and uploads the tarball without publishing.
+Update the version in [the SDK package](packages/jadeview/package.json), then push a matching stable tag such as `v1.2.0`. The [release workflow](.github/workflows/release.yml) tests the SDK, verifies the tarball, and creates a GitHub Release with the package and an automatically generated changelog. A push to `main` tests and uploads the tarball without creating a release.
 
-**First npm release:** Sign in to npm as a package maintainer and publish the exact `jadeview-1.0.0.tgz` from the `jadeview-npm-package` workflow artifact. Then configure [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/) for organization `JadeViewDocs`, repository `web_Sdk`, and workflow `release.yml`. Enable `npm publish` for direct releases. Push `v1.0.0` to create the matching GitHub Release; the workflow verifies an already-published tarball rather than publishing it twice.
+GitHub Releases do not require an npm account. npm publishing is disabled by default. To enable it after the first npm publication, configure [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/) for organization `JadeViewDocs`, repository `web_Sdk`, and workflow `release.yml`, then set the GitHub Actions repository variable `PUBLISH_NPM=true`. The optional npm job does not block GitHub Releases.
 
 ## License
 
