@@ -1,3 +1,5 @@
+import { createMenuAPI } from "./menu.js";
+
 const BRIDGE_VERSION = 2;
 
 export class JadeViewError extends Error {
@@ -41,6 +43,7 @@ function requireFeature(transport, api, capability) {
 const EVENT_CAPABILITIES = new Map([
   ["jadeview:window-state-changed", "window.stateEvents"],
   ["jadeview:webview-navigation-changed", "webview.navigationEvents"],
+  ["jadeview:menu", "menu.prepare"],
 ]);
 
 function clientFor(transportForCall) {
@@ -74,7 +77,8 @@ function clientFor(transportForCall) {
 
   function on(name, callback) {
     if (EVENT_CAPABILITIES.has(name)) {
-      const entry = name === "jadeview:window-state-changed" ? "JadeWindow.onStateChanged()" : "WebContentsView.onNavigationChanged()";
+      const entry = name === "jadeview:window-state-changed" ? "JadeWindow.onStateChanged()"
+        : name === "jadeview:menu" ? "Menu" : "WebContentsView.onNavigationChanged()";
       throw new TypeError("Use " + entry + " for this JadeView built-in event.");
     }
     return transportForCall().subscribe(name, callback);
@@ -117,7 +121,11 @@ function clientFor(transportForCall) {
     return requestFeature(api, api, `jade_api.${api}`, payload);
   }
 
+  const { Menu, setMenu, setContextMenu } = createMenuAPI(native, onFrontend, (api) =>
+    requireFeature(transportForCall(), api, api));
+
   return {
+    Menu,
     jade: {
       runtime: {
         getInfo: () => native("runtime.getInfo"),
@@ -132,6 +140,7 @@ function clientFor(transportForCall) {
       },
     },
     JadeWindow: {
+      setMenu,
       getState: () => native("window.getState"),
       setTitle: title => native("window.setTitle", { title }),
       minimize: () => native("window.minimize"),
@@ -143,6 +152,7 @@ function clientFor(transportForCall) {
       onStateChanged: callback => onFrontend("jadeview:window-state-changed", callback),
     },
     WebContentsView: {
+      setContextMenu,
       onNavigationChanged: callback => onFrontend("jadeview:webview-navigation-changed", callback),
       getNavigationState: () => native("webview.getNavigationState"),
       goBack: () => native("webview.goBack"),
@@ -164,5 +174,5 @@ export function createClient(transport) {
   return clientFor(() => transport);
 }
 
-export const { jade, JadeWindow, dialog, WebContentsView } =
+export const { jade, JadeWindow, dialog, WebContentsView, Menu } =
   /* @__PURE__ */ clientFor(runtimeTransport);

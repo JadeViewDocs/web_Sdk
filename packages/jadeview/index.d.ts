@@ -118,6 +118,8 @@ export type TaskbarProgress =
   | { mode: "indeterminate"; value?: number };
 
 export interface WindowAPI {
+  /** Pass null to restore the host window menu. Requires the main WebView. */
+  setMenu(menu: Menu | null): Promise<void>;
   onStateChanged(callback: (state: WindowState) => void): () => void;
   getState(): Promise<WindowState>;
   /** 传空字符串恢复跟随默认页面的标题。 */
@@ -139,6 +141,8 @@ export interface NavigationState {
 }
 
 export interface WebContentsViewAPI {
+  /** Pass null to restore the host or default WebView context menu. */
+  setContextMenu(menu: Menu | null): Promise<void>;
   onNavigationChanged(callback: (state: NavigationState) => void): () => void;
   getNavigationState(): Promise<NavigationState>;
   goBack(): Promise<boolean>;
@@ -161,6 +165,80 @@ export interface RuntimeAPI {
 export interface JadeFrontendEvents {
   'jadeview:window-state-changed': WindowState;
   'jadeview:webview-navigation-changed': NavigationState;
+  'jadeview:menu': { menuId: string; revision: number } & (
+    | { type: 'select'; item: NativeMenuSelection }
+    | { type: 'closed'; session: number; result:
+        | { type: 'selected'; item: NativeMenuSelection }
+        | Extract<PopupResult, { type: 'dismissed' }> }
+  );
+}
+
+interface NativeMenuSelection {
+  id: string;
+  checked: boolean | null;
+}
+
+export type MenuImage = string | SVGSVGElement;
+
+export interface MenuGlyph {
+  type: 'glyph';
+  codePoint: number;
+  /** In-app font URL. Omit for the default Windows icon font. */
+  fontSrc?: string;
+  fallback?: MenuImage;
+}
+
+export type MenuIcon = MenuImage | MenuGlyph;
+export type MenuItemType = 'normal' | 'submenu' | 'separator' | 'checkbox' | 'radio';
+export type MenuRole = 'undo' | 'redo' | 'cut' | 'copy' | 'paste' | 'pasteAndMatchStyle'
+  | 'delete' | 'selectAll' | 'back' | 'forward' | 'reload' | 'forceReload' | 'print'
+  | 'toggleDevTools' | 'inspectElement' | 'viewSource' | 'resetZoom' | 'zoomIn' | 'zoomOut'
+  | 'toggleFullscreen' | 'minimize' | 'saveAs' | 'openLinkInNewWindow' | 'saveLinkAs'
+  | 'copyLink' | 'copyLinkToHighlight' | 'saveImageAs' | 'copyImage' | 'copyImageAddress'
+  | 'magnifyImage' | 'share' | 'saveMediaAs' | 'toggleMediaControls' | 'emoji';
+
+export interface MenuItem {
+  readonly id: string;
+  readonly label: string;
+  readonly type: MenuItemType;
+  readonly role?: string;
+  readonly enabled: boolean;
+  readonly visible: boolean;
+  readonly checked: boolean;
+}
+
+export interface MenuItemConstructorOptions {
+  id?: string;
+  type?: MenuItemType;
+  label?: string;
+  role?: MenuRole;
+  enabled?: boolean;
+  visible?: boolean;
+  checked?: boolean;
+  icon?: MenuIcon;
+  submenu?: Menu | readonly MenuItemConstructorOptions[];
+  click?: (item: MenuItem) => void | Promise<unknown>;
+}
+
+export type PopupOptions = { signal?: AbortSignal } & (
+  { x: number; y: number } | { x?: never; y?: never }
+);
+
+export type PopupResult =
+  | { type: 'selected'; item: MenuItem }
+  | { type: 'dismissed'; reason: 'cancelled' | 'aborted' | 'replaced' | 'closed' };
+
+export class Menu {
+  private constructor();
+  static buildFromTemplate(template: readonly MenuItemConstructorOptions[]): Menu;
+  readonly items: readonly MenuItem[];
+  getMenuItemById(id: string): MenuItem | null;
+  prepare(): Promise<void>;
+  /** Coordinates, if given, are relative to the current WebView in CSS pixels. */
+  popup(options?: PopupOptions): Promise<PopupResult>;
+  closePopup(): Promise<void>;
+  update(template: readonly MenuItemConstructorOptions[]): Promise<void>;
+  dispose(): Promise<void>;
 }
 
 export interface JadeAPI {
@@ -173,6 +251,7 @@ export interface JadeAPI {
 }
 
 export interface JadeClient {
+  Menu: typeof Menu;
   dialog: DialogAPI;
   jade: JadeAPI;
   JadeWindow: WindowAPI;

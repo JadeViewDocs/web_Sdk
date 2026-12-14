@@ -37,7 +37,7 @@ Import the ES module from jsDelivr. The example uses `@latest` to follow npm’s
 </script>
 ```
 
-In mainland China, the [npmmirror](https://npmmirror.com/) URL is `https://registry.npmmirror.com/jadeview/latest/files/index.js` after synchronization. If the mirror is unavailable, use jsDelivr or a local copy. For local builds or offline use, copy `index.js` to `vendor/jadeview.js` and use `./vendor/jadeview.js` in the import.
+In mainland China, the [npmmirror](https://npmmirror.com/) URL is `https://registry.npmmirror.com/jadeview/latest/files/index.js` after synchronization. For offline use, copy `index.js`, `menu.js`, and `menu-icons.js` into the same local directory and import its `index.js`.
 
 The runtime must provide the JadeView bridge. The SDK does not install a `window.jade` global. Use `createClient(transport)` with a custom transport in other hosts or frontend tests. SDK capabilities can be checked with `jade.supports()`, for example `jade.supports("dialog")`.
 
@@ -58,6 +58,28 @@ if (jade.supports("runtime.getInfo")) console.log(await jade.runtime.getInfo());
 `JadeWindow` controls the current window and provides `getState`, `setTitle`, `minimize`, `maximize`, `unmaximize`, `toggleMaximize`, and `close`. On Windows, `setProgressBar({ value: 42 })` shows taskbar progress and `setProgressBar(null)` clears it. Check each added capability with `jade.supports()` before calling it on an older runtime. The current WebView provides `getNavigationState`, `goBack`, `goForward`, `reload`, and `setZoom`. Use `WebContentsView.onNavigationChanged(callback)` for navigation state in the current document. The first listener receives the initial state and subsequent updates. The `dialog` export provides native dialogs.
 
 Native window, WebView, and runtime operations require a top-level document on the app origin or an origin explicitly allowed by the host. Each operation has its own capability, such as `webview.setZoom`. `jade.invoke` and `jade.invokeBatch` call application commands registered with `register_ipc_handler`. Use `jade.on` only for messages sent with `send_ipc_message`. Use the owning object for built-in notifications: `JadeWindow.onStateChanged()` and `WebContentsView.onNavigationChanged()`.
+
+## Native menus
+
+```js
+import { Menu, WebContentsView } from "jadeview";
+
+const menu = Menu.buildFromTemplate([
+  { label: "Refresh", icon: document.querySelector("svg") ?? undefined,
+    click: () => WebContentsView.reload() },
+  { type: "separator" },
+  { role: "copy" },
+]);
+await WebContentsView.setContextMenu(menu);
+```
+
+Call `menu.popup({ x, y })` for a one-off popup, or `JadeWindow.setMenu(menu)` for a window
+menu bar whose top-level entries are submenus. An icon can be an app-local image URL,
+an `SVGSVGElement`, or a glyph with an optional fallback image. SVG icons are rasterized
+and cached. Call `menu.prepare()` to preload icons before a popup and `menu.dispose()`
+when the component no longer needs the menu. Navigation frees the document's menus.
+Check `jade.supports("menu.popup")`, `"window.setMenu"`, or `"webview.setContextMenu"`
+when supporting older JadeView runtimes.
 
 ## Source and license
 

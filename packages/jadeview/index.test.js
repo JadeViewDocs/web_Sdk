@@ -135,3 +135,44 @@ test("frontend operations use individual capabilities", async () => {
   assert.equal(typeof sdk.JadeWindow.getState, "function");
   client.JadeWindow.onStateChanged(state => assert.equal(state.maximized, true))();
 });
+
+test("menus prepare once, route selections, replace bindings and release their subscription", async () => {
+  const calls = [];
+  let listener;
+  let popupSent;
+  const ready = new Promise(resolve => { popupSent = resolve; });
+  const client = createClient({
+    capabilities: ["menu.prepare", "menu.popup", "menu.dispose", "webview.setContextMenu"],
+    async request(command, payload) {
+      calls.push([command, payload]);
+      if (command === "jade_api.menu.popup") popupSent(payload);
+    },
+    subscribeFrontend(name, callback) {
+      assert.equal(name, "jadeview:menu");
+      listener = callback;
+      return () => { listener = undefined; };
+    },
+  });
+  const choices = [];
+  const menu = client.Menu.buildFromTemplate([{ id: "copy", label: "Copy", click: item => choices.push(item.id) }]);
+  await menu.prepare();
+  await client.WebContentsView.setContextMenu(menu);
+  const popup = menu.popup();
+  const opened = await ready;
+  listener({ type: "closed", menuId: opened.id, session: opened.session,
+    result: { type: "selected", item: { id: "copy", checked: null } } });
+  assert.equal((await popup).item.id, "copy");
+  assert.deepEqual(choices, ["copy"]);
+  assert.equal(calls.filter(([name]) => name === "jade_api.menu.prepare").length, 1);
+  const replacement = client.Menu.buildFromTemplate([{ label: "Replacement" }]);
+  await client.WebContentsView.setContextMenu(replacement);
+  await menu.dispose();
+  assert.equal(calls.at(-1)[0], "jade_api.menu.dispose");
+  assert.ok(listener);
+  await replacement.dispose();
+  assert.equal(listener, undefined);
+
+  const oldSDKClient = createClient({});
+  await assert.rejects(oldSDKClient.Menu.buildFromTemplate([{ label: "Open" }]).popup(),
+    { code: "JADEVIEW_UNSUPPORTED_FEATURE", capability: "menu.popup" });
+});
