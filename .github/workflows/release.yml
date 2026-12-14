@@ -9,6 +9,10 @@ on:
       - 'package.json'
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Retry npm publishing for an existing GitHub release (for example, v1.1.0)
+        type: string
 
 permissions:
   contents: read
@@ -25,6 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
+          ref: ${{ inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || github.ref }}
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
@@ -33,12 +38,15 @@ jobs:
       - name: Check package version and release tag
         id: version
         shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
           version="$(node -p "require('./packages/jadeview/package.json').version")"
-          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+          if [[ "$GITHUB_REF_TYPE" == tag || -n "$RELEASE_TAG" ]]; then
             [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
-            [[ "$GITHUB_REF_NAME" == "v$version" ]] || {
-              echo "::error::Tag $GITHUB_REF_NAME does not match SDK version $version"
+            release_tag="${RELEASE_TAG:-$GITHUB_REF_NAME}"
+            [[ "$release_tag" == "v$version" ]] || {
+              echo "::error::Tag does not match SDK version $version"
               exit 1
             }
           fi
@@ -119,8 +127,12 @@ jobs:
   publish_npm:
     runs-on: ubuntu-latest
     needs: [package, github_release]
-    if: startsWith(github.ref, 'refs/tags/v') && vars.PUBLISH_NPM == 'true'
+    if: >-
+      ${{ !cancelled() && vars.PUBLISH_NPM == 'true' && needs.package.result == 'success' &&
+      (needs.github_release.result == 'success' ||
+      (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')) }}
     permissions:
+      contents: read
       id-token: write
     env:
       VERSION: ${{ needs.package.outputs.version }}
@@ -130,15 +142,17 @@ jobs:
           node-version: '24'
           registry-url: 'https://registry.npmjs.org'
           package-manager-cache: false
-      - uses: actions/download-artifact@v4
-        with:
-          name: jadeview-npm-package
-          path: release
+      - name: Download published GitHub release package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = false
+          gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY" --pattern "jadeview-$VERSION.tgz" --dir release
       - name: Publish to npm using Trusted Publishing
         shell: bash
         run: |
           npm install --global npm@11.21.0
-          archive="release/jadeview-$VERSION.tgz"
+          archive="$(realpath "release/jadeview-$VERSION.tgz")"
           local_integrity="sha512-$(openssl dgst -sha512 -binary "$archive" | openssl base64 -A)"
           if npm view "jadeview@$VERSION" dist.integrity --json > npm-version.json 2> npm-view.log; then
             published_integrity="$(node -p 'JSON.parse(require("node:fs").readFileSync("npm-version.json", "utf8"))')"
